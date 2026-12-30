@@ -1,0 +1,2633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Piece of me, for you</title>
+  <link rel="preload" href="Custom-Regular.ttf" as="font" type="font/ttf" crossorigin />
+  <style>
+    @font-face {
+      font-family: "MyHandwriting";
+      src: url("Custom-Regular.ttf") format("truetype");
+      font-display: swap;
+    }
+
+    * { box-sizing: border-box; }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      max-width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    body {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 22% 18%, rgba(196, 168, 224, 0.24), transparent 48%),
+        radial-gradient(circle at 80% 82%, rgba(244, 198, 178, 0.18), transparent 52%),
+        #0d0c12;
+      font-family: "Courier New", monospace;
+      color: #2b2430;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle, transparent 50%, rgba(7, 6, 10, 0.66) 100%);
+    }
+
+    .camera {
+      position: relative;
+      z-index: 1;
+      flex-shrink: 0;
+      width: min(920px, 92vw);
+      perspective: 2400px;
+      touch-action: pan-y;
+      transform: translate3d(0, 0, 0) scale(0.92) rotate(-1.5deg);
+      transition: transform 0.9s cubic-bezier(0.25, 0.46, 0.35, 1);
+      backface-visibility: hidden;
+      will-change: transform;
+    }
+
+    .camera.is-closed {
+      transform: translate3d(-25%, 0, 0) scale(1.06) rotate(-1.5deg);
+    }
+
+    .camera.focus-left {
+      transform: translate3d(20%, 0, 0) scale(1.22) rotate(0deg);
+    }
+
+    .camera.focus-right {
+      transform: translate3d(-20%, 0, 0) scale(1.22) rotate(0deg);
+    }
+
+    .camera.focus-spread {
+      transform: translate3d(0, 0, 0) scale(0.96) rotate(0deg);
+    }
+
+	@media (max-width: 680px) {
+      .camera {
+        width: 920px;
+        transform: scale(0.39) translate3d(0, 0, 0) rotate(-1.2deg);
+      }
+      .camera.is-closed {
+        transform: scale(0.78) translate3d(-25%, 0, 0) rotate(-1.2deg);
+      }
+      .camera.focus-left {
+        transform: scale(0.80) translate3d(25%, 0, 0) rotate(0deg);
+      }
+      .camera.focus-right {
+        transform: scale(0.80) translate3d(-25%, 0, 0) rotate(0deg);
+      }
+      .camera.focus-spread {
+        transform: scale(0.41) translate3d(0, 0, 0) rotate(0deg);
+      }
+    }
+
+    .notebook {
+      position: relative;
+      isolation: isolate;
+      padding: 14px 16px 24px;
+      border-radius: 14px;
+      background: linear-gradient(155deg, #273b59 0%, #19263b 62%, #101928 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(214, 232, 255, 0.16),
+        inset 0 -6px 12px rgba(6, 10, 18, 0.65),
+        0 10px 0 #0e1624,
+        0 38px 85px rgba(0, 0, 0, 0.72),
+        0 0 70px rgba(132, 168, 224, 0.14);
+      transition: background 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .notebook:not(.is-open) {
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .notebook:not(.is-open) .spread {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .notebook.is-open .spread {
+      transition: opacity 0.25s ease;
+    }
+
+    .notebook.is-turning .sheet-footer {
+      pointer-events: none;
+    }
+
+    .cover-overlay {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 50%;
+      z-index: 30;
+      border-radius: 0 14px 14px 0;
+      transform-origin: center center;
+      transform-style: preserve-3d;
+      transform: rotateY(0deg);
+      transition: z-index 0s linear 0s;
+      cursor: pointer;
+    }
+
+    .notebook.is-closing .cover-overlay {
+      animation: coverPopUp 0.55s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+    }
+
+    @keyframes coverPopUp {
+      0% {
+        opacity: 0;
+        transform: translateY(22px) scale(0.84) rotate(-2deg);
+      }
+      65% {
+        opacity: 1;
+        transform: translateY(-6px) scale(1.03) rotate(0.5deg);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1) rotate(0deg);
+      }
+    }
+
+    .cover-front,
+    .cover-back {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    .cover-front {
+      overflow: hidden;
+      border-radius: 0 14px 14px 0;
+      background:
+        radial-gradient(circle at 28% 24%, rgba(186, 214, 255, 0.14), transparent 46%),
+        radial-gradient(circle at 74% 76%, rgba(244, 218, 188, 0.1), transparent 48%),
+        repeating-linear-gradient(
+          45deg,
+          rgba(235, 219, 196, 0.036) 0px,
+          rgba(235, 219, 196, 0.036) 1px,
+          transparent 1px,
+          transparent 14px
+        ),
+        repeating-linear-gradient(
+          -45deg,
+          rgba(235, 219, 196, 0.036) 0px,
+          rgba(235, 219, 196, 0.036) 1px,
+          transparent 1px,
+          transparent 14px
+        ),
+        linear-gradient(
+          90deg,
+          #101928 0%,
+          #101928 28px,
+          rgba(218, 234, 255, 0.2) 29px,
+          rgba(0, 0, 0, 0.42) 33px,
+          rgba(235, 219, 196, 0.08) 36px,
+          transparent 44px
+        ),
+        linear-gradient(145deg, #2c4366 0%, #1c2b44 65%, #121c2d 100%);
+      box-shadow:
+        inset 0 1px 1px rgba(218, 234, 255, 0.2),
+        0 10px 0 #0e1624,
+        0 26px 60px rgba(0, 0, 0, 0.68);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 36px 46px 32px 52px;
+      text-align: center;
+      color: #f3e8dd;
+    }
+
+    .cover-front::before {
+      content: "";
+      position: absolute;
+      inset: 14px 22px 14px 44px;
+      border: 1.5px dashed rgba(235, 219, 196, 0.28);
+      border-radius: 6px;
+      pointer-events: none;
+    }
+
+    .cover-front::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: 26px;
+      width: 11px;
+      background: linear-gradient(90deg, #0b111b 0%, #172336 50%, #090e17 100%);
+      box-shadow: -2px 0 6px rgba(0, 0, 0, 0.45), 2px 0 4px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+    }
+
+    .cover-ribbons {
+      position: absolute;
+      bottom: -14px;
+      left: 62px;
+      z-index: -1;
+      display: flex;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .cover-ribbon {
+      width: 11px;
+      height: 22px;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.42);
+    }
+
+    .cover-ribbon.r1 { background: #b7d9a9; height: 24px; }
+    .cover-ribbon.r2 { background: #add6e0; height: 19px; }
+    .cover-ribbon.r3 { background: #e6dfa1; height: 22px; }
+
+    .cover-corner {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-color: rgba(226, 200, 152, 0.56);
+      border-style: solid;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .cover-corner.tl {
+      top: 10px;
+      left: 36px;
+      border-width: 2.5px 0 0 2.5px;
+      border-radius: 6px 0 0 0;
+    }
+
+    .cover-corner.bl {
+      bottom: 10px;
+      left: 36px;
+      border-width: 0 0 2.5px 2.5px;
+      border-radius: 0 0 0 6px;
+    }
+
+    .cover-corner.tr {
+      top: 10px;
+      right: 10px;
+      border-width: 3px 3px 0 0;
+      border-radius: 0 8px 0 0;
+    }
+
+    .cover-corner.br {
+      bottom: 10px;
+      right: 10px;
+      border-width: 0 3px 3px 0;
+      border-radius: 0 0 8px 0;
+    }
+
+    .cover-doodles {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .cover-star {
+      position: absolute;
+      color: rgba(240, 226, 194, 0.54);
+      line-height: 1;
+    }
+
+    .cover-star.s1 { top: 64px; right: 62px; transform: rotate(12deg); font-size: 1.25rem; }
+    .cover-star.s2 { bottom: 112px; left: 60px; transform: rotate(-16deg); font-size: 1rem; }
+    .cover-star.s3 { bottom: 118px; right: 58px; transform: rotate(22deg); font-size: 1.2rem; }
+    .cover-star.s4 { top: 82px; left: 58px; transform: rotate(-8deg); font-size: 0.85rem; opacity: 0.44; }
+
+    .cover-dot {
+      position: absolute;
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: rgba(240, 226, 194, 0.45);
+    }
+
+    .cover-dot.d1 { top: 56px; left: 78px; }
+    .cover-dot.d2 { top: 96px; right: 52px; }
+    .cover-dot.d3 { bottom: 92px; left: 82px; }
+    .cover-dot.d4 { bottom: 86px; right: 78px; }
+
+    .cover-ring {
+      position: absolute;
+      top: 112px;
+      left: 64px;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      border: 1px solid rgba(240, 226, 194, 0.36);
+    }
+
+    .cover-eyebrow {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: "Courier New", monospace;
+      font-size: clamp(0.58rem, 1vw, 0.68rem);
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: rgba(240, 226, 194, 0.56);
+      flex-shrink: 0;
+    }
+
+    .cover-eyebrow::before,
+    .cover-eyebrow::after {
+      content: "";
+      width: 16px;
+      height: 1px;
+      background: rgba(240, 226, 194, 0.3);
+    }
+
+    .cover-emblem {
+      position: relative;
+      z-index: 2;
+      width: 68px;
+      height: 28px;
+      margin: 0 auto 10px;
+      color: rgba(226, 200, 152, 0.54);
+      pointer-events: none;
+      flex-shrink: 0;
+    }
+
+    .cover-back {
+      transform: rotateY(180deg);
+      border-radius: 14px 0 0 14px;
+      background: linear-gradient(155deg, #273b59 0%, #19263b 62%, #101928 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(214, 232, 255, 0.16),
+        inset -14px 0 28px rgba(6, 10, 18, 0.45);
+    }
+
+    .notebook.is-open .cover-overlay {
+      z-index: 0;
+      transform-origin: left center;
+      transform: rotateY(-178deg);
+      transition:
+        transform 1.15s cubic-bezier(0.25, 0.46, 0.35, 1),
+        z-index 0s linear 0s;
+      pointer-events: none;
+    }
+
+    .cover-title {
+      position: relative;
+      z-index: 2;
+      margin: auto 0;
+      width: 100%;
+      height: clamp(165px, 40%, 220px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .cover-open-btn {
+      position: relative;
+      z-index: 2;
+      padding: 9px 24px;
+      border: 1.5px solid rgba(244, 232, 220, 0.55);
+      border-radius: 999px;
+      background: rgba(251, 245, 236, 0.95);
+      color: #1c2432;
+      font-family: "MyHandwriting", Georgia, serif;
+      font-size: clamp(1.2rem, 2.4vw, 1.5rem);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .cover-open-btn:hover {
+      background: #fff;
+      transform: translateY(-2px);
+    }
+
+    .bookmark-row {
+      position: absolute;
+      top: -36px;
+      left: calc(50% + 28px);
+      z-index: 20;
+      display: flex;
+      align-items: flex-end;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(4px);
+      transition: opacity 0.3s ease, transform 0.25s ease;
+    }
+
+    .bookmark-row.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .bookmark-tab {
+      position: relative;
+      width: 34px;
+      height: 70px;
+      padding: 15px 0 6px;
+      border: 1px solid rgba(0, 0, 0, 0.18);
+      border-bottom: none;
+      border-radius: 0 0 3px 3px;
+      clip-path: polygon(50% 0, 100% 20%, 100% 100%, 0 100%, 0 20%);
+      background: var(--tab-color, #b7d9a9);
+      opacity: 1;
+      color: var(--tab-text, #2b2430);
+      font-family: "MyHandwriting", Georgia, serif;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      writing-mode: vertical-rl;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      cursor: pointer;
+      filter: drop-shadow(0 -2px 5px rgba(0, 0, 0, 0.26));
+      transform: translateY(0);
+	  transition: transform 0.24s ease, opacity 0.24s ease;
+    }
+
+    .bookmark-tab + .bookmark-tab {
+      margin-left: -14px;
+    }
+
+    .bookmark-tab span {
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .bookmark-tab.is-peeked {
+      z-index: 25 !important;
+      transform: translateY(-13px);
+    }
+
+    .bookmark-tab.is-peeked span {
+      opacity: 1;
+    }
+	.bookmark-tab.is-active {
+      transform: translateY(-7px);
+    }
+    .bookmark-tab.is-active.is-peeked {
+      transform: translateY(-15px);
+    }
+	.bookmark-tab.is-locked {
+      pointer-events: none;
+      cursor: default;
+    }
+    .bookmark-tab.is-locked:not(.is-active):not(.is-peeked):not(.bookmark-tab--close) {
+      opacity: 0.42;
+    }
+	.bookmark-tab--close {
+      position: absolute;
+      left: calc(50% - 62px);
+      bottom: -36px;
+      z-index: 20;
+      padding: 6px 0 15px;
+      border-top: none;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.18);
+      border-radius: 3px 3px 0 0;
+      clip-path: polygon(0 0, 100% 0, 100% 80%, 50% 100%, 0 80%);
+      filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.26));
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.12s ease, transform 0.24s ease;
+    }
+    .notebook.is-open .bookmark-tab--close {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .bookmark-tab--close.is-peeked {
+      transform: translateY(13px);
+    }
+
+    .scroll-nudge {
+      display: none;
+      padding: 4px 10px;
+      border: none;
+      background: transparent;
+      color: rgba(58, 42, 46, 0.78);
+      font-family: "MyHandwriting", Georgia, serif;
+      font-size: 1.05rem;
+      cursor: pointer;
+      animation: nudgeRight 1.6s ease-in-out infinite;
+    }
+
+    .scroll-nudge.visible {
+      display: inline-block;
+    }
+
+    @keyframes nudgeRight {
+      0%, 100% { transform: translateX(0); }
+      50% { transform: translateX(5px); }
+    }
+
+    .spread {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      height: 455px;
+      border-radius: 6px;
+      background: #efe5d6;
+      perspective: 2000px;
+      touch-action: pan-y;
+      box-shadow:
+        -4px 0 0 #e6dac8,
+        4px 0 0 #e6dac8,
+        0 4px 0 #e6dac8,
+        0 8px 0 #d9cbb6,
+        0 12px 16px rgba(0, 0, 0, 0.42);
+    }
+
+    .spread::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 42px;
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 6;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(46, 33, 52, 0.18) 43%,
+        rgba(22, 14, 28, 0.42) 50%,
+        rgba(46, 33, 52, 0.18) 57%,
+        transparent 100%
+      );
+    }
+
+    .sheet-spread-canvas {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 200%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .sheet.left .sheet-spread-canvas {
+      left: 0;
+    }
+
+    .sheet.right .sheet-spread-canvas {
+      left: -100%;
+    }
+
+	.spread-bridge-text {
+      position: absolute;
+      left: 52px;
+      right: 36px;
+      top: 52%;
+      margin: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 64px;
+      align-items: start;
+      font-family: "MyHandwriting", Georgia, serif;
+      font-size: 1.44rem;
+      line-height: 32px;
+      letter-spacing: 0.03em;
+      color: #2b2430;
+      text-rendering: geometricPrecision;
+      pointer-events: none;
+    }
+
+    .spread-bridge-half.left {
+      text-align: right;
+      padding-right: 6px;
+      transform: perspective(600px) rotateY(4deg);
+      transform-origin: right center;
+    }
+
+    .spread-bridge-half.right {
+      text-align: left;
+      padding-left: 6px;
+      transform: perspective(600px) rotateY(-4deg);
+      transform-origin: left center;
+    }
+
+    .spread-sticker {
+      position: absolute;
+      padding: 0;
+      background: transparent;
+      box-shadow: none;
+      pointer-events: none;
+    }
+
+    .spread-sticker img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+	.sheet {
+      position: relative;
+      height: 455px;
+      padding: 38px 28px 74px 50px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      overflow: hidden;
+      background:
+        linear-gradient(
+          90deg,
+          transparent 36px,
+          rgba(218, 126, 146, 0.4) 36px,
+          rgba(218, 126, 146, 0.4) 38px,
+          transparent 38px
+        ),
+        repeating-linear-gradient(
+          to bottom,
+          #fbf5ec 0px,
+          #fbf5ec 31px,
+          rgba(148, 164, 198, 0.32) 32px
+        );
+    }
+
+    .sheet.left {
+      border-radius: 6px 0 0 6px;
+      box-shadow: inset -14px 0 24px rgba(72, 52, 74, 0.16);
+    }
+
+    .sheet.right {
+      border-radius: 0 6px 6px 0;
+      box-shadow: inset 14px 0 24px rgba(72, 52, 74, 0.16);
+    }
+
+    .turning-leaf {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 50%;
+      transform-origin: left center;
+      transform-style: preserve-3d;
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    .turning-leaf .face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    .turning-leaf .face.back {
+      transform: rotateY(180deg);
+    }
+
+    .turning-leaf.flip-next {
+      animation: leafNext 1.15s cubic-bezier(0.25, 0.46, 0.35, 1) forwards;
+    }
+
+    .turning-leaf.flip-prev {
+      animation: leafPrev 1.15s cubic-bezier(0.25, 0.46, 0.35, 1) forwards;
+    }
+
+    @keyframes leafNext {
+      0% { transform: rotateY(0deg); }
+      100% { transform: rotateY(-180deg); }
+    }
+
+    @keyframes leafPrev {
+      0% { transform: rotateY(-180deg); }
+      100% { transform: rotateY(0deg); }
+    }
+
+	.photo-wrap {
+      display: none;
+      position: relative;
+      overflow: visible;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin: 0 auto 32px;
+      width: fit-content;
+      max-width: 100%;
+    }
+	.sheet > div:first-child {
+      display: flex;
+      flex-direction: column;
+    }
+    .sheet > div:first-child.photo-below .page-text {
+      order: 1;
+    }
+    .sheet > div:first-child.photo-below .song-hint {
+      order: 2;
+    }
+    .sheet > div:first-child.photo-below .photo-wrap {
+      order: 3;
+      margin: 22px auto 0;
+    }
+	.sheet > div:first-child.photo-overlay {
+      position: static;
+    }
+    .sheet > div:first-child.photo-overlay .photo-wrap {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      width: auto;
+      max-width: none;
+      justify-content: center;
+      transform: none;
+      z-index: 1;
+      pointer-events: none;
+    }
+    .sheet > div:first-child.photo-overlay .page-text,
+    .sheet > div:first-child.photo-overlay .song-hint {
+      position: relative;
+      z-index: 2;
+    }
+	.sheet > div:first-child.photo-bottom {
+      flex: 1;
+    }
+    .sheet > div:first-child.photo-bottom .photo-wrap {
+      margin: auto auto 0;
+    }
+	.sheet > div:first-child.photo-wrap-left,
+    .sheet > div:first-child.photo-wrap-right {
+      display: block;
+    }
+    .sheet > div:first-child.photo-wrap-left .photo-wrap {
+      float: left;
+      margin: 4px 16px 10px 0;
+    }
+    .sheet > div:first-child.photo-wrap-right .photo-wrap {
+      float: right;
+      margin: 4px 0 10px 16px;
+    }
+    .sheet > div:first-child.photo-wrap-left .photo-wrap img,
+    .sheet > div:first-child.photo-wrap-right .photo-wrap img {
+      max-width: 150px;
+      max-height: 120px;
+    }
+    .sheet > div:first-child.photo-wrap-left .photo-card,
+    .sheet > div:first-child.photo-wrap-right .photo-card {
+      min-height: 144px;
+    }
+    .sheet > div:first-child.photo-wrap-left::after,
+    .sheet > div:first-child.photo-wrap-right::after {
+      content: "";
+      display: block;
+      clear: both;
+    }
+	.sheet > div:first-child.photo-wrap-bottom-left {
+      display: block;
+    }
+    .sheet > div:first-child.photo-wrap-bottom-left::before {
+      content: "";
+      float: left;
+      width: 0;
+      height: var(--wrap-drop, 140px);
+    }
+    .sheet > div:first-child.photo-wrap-bottom-left .photo-wrap {
+      float: left;
+      clear: left;
+      margin: 6px 16px 4px 0;
+    }
+    .sheet > div:first-child.photo-wrap-bottom-left .photo-wrap img {
+      max-width: var(--img-max-w, 150px);
+      max-height: var(--img-max-h, 120px);
+    }
+    .sheet > div:first-child.photo-wrap-bottom-left .photo-card {
+      min-height: 144px;
+    }
+    .sheet > div:first-child.photo-wrap-bottom-left::after {
+      content: "";
+      display: block;
+      clear: both;
+    }
+    .photo-card.is-pinned {
+      position: absolute;
+      z-index: 2;
+      min-height: 0;
+    }
+    .photo-card.is-pinned img {
+      max-width: var(--img-max-w, 145px);
+      max-height: var(--img-max-h, 115px);
+    }
+    .photo-card.is-pinned.is-revealing {
+      animation: photoFadeIn 0.55s ease forwards;
+    }
+    .photo-card.pin-tl {
+      top: 26px;
+      left: 46px;
+    }
+    .photo-card.pin-br {
+      bottom: 66px;
+      right: 26px;
+    }
+    .sheet.photo-diagonal .page-text {
+      padding-top: 132px;
+      padding-bottom: 112px;
+    }
+    .photo-wrap.is-revealing .photo-card {
+      animation: photoFadeIn 0.55s ease forwards;
+    }
+	.photo-wrap.is-revealing .photo-card.dream-fade {
+      animation: dreamFade 1.1s ease forwards;
+    }
+    .photo-card {
+      position: relative;
+      overflow: visible;
+	  min-height: 169px;
+      padding: 6px 6px 18px;
+      background: #fffdf9;
+      border-radius: 4px;
+      box-shadow: 0 10px 24px rgba(45, 32, 52, 0.18);
+      transform: rotate(var(--card-rot, -1.5deg));
+    }
+	.photo-card.no-frame {
+      min-height: 0;
+      padding: 0;
+      background: transparent;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .photo-card.no-frame img {
+      border-radius: 0;
+      filter: none;
+    }
+	.photo-wrap.is-multi .photo-card {
+      min-height: 149px;
+    }
+	.photo-wrap img {
+      display: block;
+      max-width: var(--img-max-w, 210px);
+      max-height: var(--img-max-h, 145px);
+      object-fit: cover;
+      border-radius: 2px;
+      filter: saturate(0.92) contrast(0.96) brightness(1.03);
+    }
+    .photo-wrap.is-multi img {
+      max-width: var(--img-max-w, 155px);
+      max-height: var(--img-max-h, 125px);
+    }
+    .sheet > div:first-child.photo-wrap-left .photo-wrap img,
+    .sheet > div:first-child.photo-wrap-right .photo-wrap img {
+      max-width: var(--img-max-w, 150px);
+      max-height: var(--img-max-h, 120px);
+    }
+
+    @keyframes drift {
+      0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+      50% { transform: translateY(-4px) rotate(-0.6deg); }
+    }
+
+    .page-text {
+      margin: 0;
+      font-family: "MyHandwriting", Georgia, serif;
+      font-size: 1.38rem;
+      line-height: 32px;
+      letter-spacing: 0.03em;
+      word-spacing: 0.14em;
+      font-variant-alternates: contextual;
+      color: #2b2430;
+      text-shadow: none;
+      text-rendering: geometricPrecision;
+    }
+
+    .page-text.clickable {
+      cursor: pointer;
+    }
+	.page-link {
+      color: inherit;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      cursor: pointer;
+    }
+
+    .tw-word {
+      display: inline-block;
+      white-space: nowrap;
+    }
+
+	.tw-char {
+      opacity: 0;
+      will-change: opacity;
+      transition: opacity 0.05s linear;
+    }
+
+    .tw-char.inked {
+      opacity: 1;
+    }
+
+    .dream-fade {
+      animation: dreamFade 1.1s ease forwards;
+    }
+
+    @keyframes dreamFade {
+      from {
+        opacity: 0;
+        filter: blur(4px);
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        filter: blur(0);
+        transform: translateY(0);
+      }
+    }
+    .song-toast {
+      position: fixed;
+      left: 18px;
+      bottom: 18px;
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      max-width: min(290px, calc(100vw - 36px));
+      padding: 9px 14px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(226, 200, 152, 0.34);
+      background: rgba(25, 38, 59, 0.92);
+      color: #f6eedc;
+	  font-family: Verdana, sans-serif;
+      font-size: 0.70rem;
+      line-height: 1.25;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.34);
+      overflow: hidden;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+    .song-toast.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .song-toast-icon {
+      flex-shrink: 0;
+      color: #e2c898;
+      font-size: 1.05rem;
+    }
+    .song-toast-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .song-toast-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 3px;
+      background: #e2c898;
+      transform-origin: left center;
+      transform: scaleX(1);
+    }
+    .song-toast.is-visible .song-toast-bar {
+      animation: songToastTimer 4s linear forwards;
+    }
+    @keyframes songToastTimer {
+      from { transform: scaleX(1); }
+      to { transform: scaleX(0); }
+    }
+    .soft-float {
+      animation: softFloat 3.2s ease-in-out infinite;
+    }
+	.photo-wrap {
+      position: relative;
+      overflow: visible;
+    }
+    .photo-wrap.is-revealing {
+      animation: photoFadeIn 0.55s ease forwards;
+    }
+    @keyframes photoFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px) scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .photo-tape {
+      position: absolute;
+      width: 46px;
+      height: 15px;
+      background: rgba(242, 232, 206, 0.78);
+      border-left: 1px dashed rgba(175, 160, 128, 0.45);
+      border-right: 1px dashed rgba(175, 160, 128, 0.45);
+      box-shadow: 0 2px 4px rgba(42, 32, 28, 0.16);
+      pointer-events: none;
+      opacity: 0;
+      z-index: 3;
+      animation: tapePop 0.34s cubic-bezier(0.22, 1.35, 0.36, 1) 0.52s forwards;
+    }
+    .photo-tape.tl { top: -7px; left: -12px; --tape-rot: -32deg; }
+    .photo-tape.tr { top: -7px; right: -12px; --tape-rot: 32deg; }
+    .photo-tape.bl { bottom: -7px; left: -12px; --tape-rot: 28deg; }
+    .photo-tape.br { bottom: -7px; right: -12px; --tape-rot: -28deg; }
+    .photo-tape.top { top: -8px; left: 50%; --tape-shift: -50%; --tape-rot: -2deg; }
+    .photo-tape.bottom { bottom: -8px; left: 50%; --tape-shift: -50%; --tape-rot: 2deg; }
+    .photo-tape.left { top: 50%; left: -22px; --tape-shift-y: -50%; --tape-rot: -88deg; }
+    .photo-tape.right { top: 50%; right: -22px; --tape-shift-y: -50%; --tape-rot: 88deg; }
+    @keyframes tapePop {
+      from {
+        opacity: 0;
+        transform: translate(var(--tape-shift, 0), var(--tape-shift-y, 0)) rotate(var(--tape-rot, 0deg)) scale(0.45);
+      }
+      to {
+        opacity: 1;
+        transform: translate(var(--tape-shift, 0), var(--tape-shift-y, 0)) rotate(var(--tape-rot, 0deg)) scale(1);
+      }
+    }
+
+    @keyframes softFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-3px); }
+    }
+
+    .cutout-line {
+      width: 100%;
+      max-width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(9px, 1.8vw, 13px);
+    }
+
+    .cutout-row {
+      max-width: 100%;
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(8px, 1.6vw, 12px);
+    }
+
+    .cutout-word {
+      display: inline-flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 3px;
+      white-space: nowrap;
+    }
+
+    .cutout-scrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 4px;
+      background: #ffffff;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.42));
+      flex-shrink: 0;
+    }
+
+    .cutout-char {
+      width: auto;
+      display: block;
+    }
+
+    .cutout-fallback {
+      display: inline-block;
+      padding: 2px 6px;
+      background: #ffffff;
+      color: #111111;
+      font-family: Georgia, serif;
+      font-weight: 900;
+      font-size: clamp(1.5rem, 3.2vw, 2.2rem);
+      line-height: 0.95;
+    }
+
+    .song-hint {
+      margin-top: 12px;
+      min-height: 24px;
+      font-family: "MyHandwriting", Georgia, serif;
+      font-size: 1.08rem;
+      line-height: 24px;
+      color: rgba(58, 42, 46, 0.72);
+    }
+
+	.sheet-footer {
+      position: absolute;
+      left: 50px;
+      right: 28px;
+      bottom: 22px;
+      z-index: 5;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 0;
+      gap: 8px;
+    }
+
+    .page-num {
+      font-family: "MyHandwriting", Georgia, serif;
+      font-size: 0.98rem;
+      color: rgba(52, 41, 59, 0.56);
+    }
+
+    .nav-btn {
+      padding: 6px 16px;
+      border: 1px solid rgba(72, 56, 84, 0.28);
+      border-radius: 999px;
+      background: rgba(255, 250, 244, 0.92);
+      color: #2b2430;
+      font-family: "MyHandwriting", Georgia, serif;
+      font-size: 1.15rem;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .nav-btn:hover:not(:disabled) {
+      background: #fff;
+      transform: translateY(-1px);
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+  </style>
+</head>
+<body>
+  <div class="camera is-closed" id="camera">
+    <div class="notebook" id="notebook">
+      <div class="cover-overlay" id="coverOverlay">
+        <div class="cover-ribbons" aria-hidden="true">
+          <span class="cover-ribbon r1"></span>
+          <span class="cover-ribbon r2"></span>
+          <span class="cover-ribbon r3"></span>
+        </div>
+        <div class="cover-front">
+          <div class="cover-corner tl" aria-hidden="true"></div>
+          <div class="cover-corner bl" aria-hidden="true"></div>
+          <div class="cover-corner tr" aria-hidden="true"></div>
+          <div class="cover-corner br" aria-hidden="true"></div>
+          <div class="cover-doodles" aria-hidden="true">
+            <span class="cover-star s1">&#10022;</span>
+            <span class="cover-star s2">&#10023;</span>
+            <span class="cover-star s3">&#10022;</span>
+            <span class="cover-star s4">&#10023;</span>
+            <span class="cover-dot d1"></span>
+            <span class="cover-dot d2"></span>
+            <span class="cover-dot d3"></span>
+            <span class="cover-dot d4"></span>
+            <span class="cover-ring"></span>
+          </div>
+          <div class="cover-eyebrow">VOL. I &middot; KEEPSAKE</div>
+          <div class="cover-title" id="coverTitle"></div>
+          <div>
+            <svg class="cover-emblem" viewBox="0 0 80 30" fill="none" aria-hidden="true">
+              <line x1="4" y1="15" x2="25" y2="15" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.55" />
+              <line x1="55" y1="15" x2="76" y2="15" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.55" />
+              <ellipse cx="40" cy="15" rx="13" ry="5.5" transform="rotate(-14 40 15)" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.7" />
+              <path d="M41.5 9.2A5.9 5.9 0 1 0 41.5 20.8A4.6 4.6 0 1 1 41.5 9.2Z" fill="currentColor" fill-opacity="0.82" />
+              <circle cx="46" cy="11" r="1.1" fill="currentColor" />
+            </svg>
+            <button class="cover-open-btn" id="openCoverBtn">Open notebook</button>
+          </div>
+        </div>
+        <div class="cover-back" aria-hidden="true"></div>
+      </div>
+
+      <div class="bookmark-row" id="bookmarkRow"></div>
+
+      <div class="spread" id="spread">
+        <article class="sheet left" id="leftSheet">
+          <div>
+            <div class="photo-wrap" id="leftPhotoWrap">
+              <img id="leftPhoto" alt="" />
+            </div>
+            <p class="page-text" id="leftText"></p>
+            <div class="song-hint" id="leftHint"></div>
+          </div>
+          <div class="sheet-footer">
+            <button class="nav-btn" id="prevBtn" disabled>Back</button>
+            <button class="scroll-nudge" id="scrollNudge" type="button">scroll this way &rarr;</button>
+            <span class="page-num" id="leftNum"></span>
+          </div>
+        </article>
+
+        <article class="sheet right" id="rightSheet">
+          <div>
+            <div class="photo-wrap" id="rightPhotoWrap">
+              <img id="rightPhoto" alt="" />
+            </div>
+            <p class="page-text" id="rightText"></p>
+            <div class="song-hint" id="rightHint"></div>
+          </div>
+          <div class="sheet-footer">
+            <span class="page-num" id="rightNum"></span>
+            <button class="nav-btn" id="nextBtn">Next</button>
+          </div>
+        </article>
+      </div>
+    </div>
+  </div>
+  <div class="song-toast" id="songToast" aria-live="polite">
+    <span class="song-toast-icon" aria-hidden="true">&#9835;</span>
+    <span class="song-toast-text" id="songToastText"></span>
+    <span class="song-toast-bar" aria-hidden="true"></span>
+  </div>
+  <audio id="bgm" loop></audio>
+
+  <script>
+    const CUTOUT_FOLDER = "cutouts";
+    const DEFAULT_VARIANTS = 4;
+    const VARIANT_OVERRIDES = { W: 3 };
+
+    const COVER_ROWS = [
+      { words: ["PIECE", "OF"], size: 32 },
+      { words: ["ME,"], size: 42 },
+      { words: ["FOR", "YOU"], size: 34 }
+    ];
+
+    const JAGGED_CLIPS = [
+      "polygon(4% 6%, 24% 0%, 48% 5%, 74% 0%, 96% 5%, 100% 34%, 95% 68%, 99% 95%, 72% 100%, 46% 94%, 20% 100%, 2% 93%, 5% 60%, 0% 30%)",
+      "polygon(0% 10%, 30% 2%, 58% 7%, 85% 0%, 100% 12%, 94% 46%, 100% 82%, 88% 100%, 54% 94%, 26% 100%, 0% 90%, 6% 52%)",
+      "polygon(6% 0%, 36% 6%, 68% 0%, 98% 8%, 95% 42%, 100% 76%, 92% 98%, 62% 93%, 32% 100%, 4% 94%, 0% 62%, 5% 28%)"
+    ];
+
+    const FIXED_TILTS = [-2.4, 1.8, -1.2, 2.2, -1.9, 1.4, -0.8, 2.0];
+    const FIXED_SHIFTS = [-1.2, 1.0, -0.6, 1.2, -1.0, 0.8];
+
+    const letterPools = {};
+    const lastPicked = {};
+
+    function nextVariant(char) {
+      const max = VARIANT_OVERRIDES[char] || DEFAULT_VARIANTS;
+      if (max <= 1) return 1;
+
+      if (!letterPools[char] || letterPools[char].length === 0) {
+        const fresh = Array.from({ length: max }, (_, idx) => idx + 1);
+        for (let i = fresh.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [fresh[i], fresh[j]] = [fresh[j], fresh[i]];
+        }
+        if (fresh[fresh.length - 1] === lastPicked[char]) {
+          [fresh[0], fresh[fresh.length - 1]] = [fresh[fresh.length - 1], fresh[0]];
+        }
+        letterPools[char] = fresh;
+      }
+
+      const chosen = letterPools[char].pop();
+      lastPicked[char] = chosen;
+      return chosen;
+    }
+
+    function renderCutouts(targetEl, rows) {
+      targetEl.innerHTML = "";
+      targetEl.setAttribute(
+        "aria-label",
+        rows.map((r) => r.words.join(" ")).join(" ")
+      );
+
+      const line = document.createElement("div");
+      line.className = "cutout-line";
+      let glyphIndex = 0;
+
+      for (const row of rows) {
+        const rowEl = document.createElement("div");
+        rowEl.className = "cutout-row";
+
+        for (const word of row.words) {
+          const wordEl = document.createElement("span");
+          wordEl.className = "cutout-word";
+
+          for (const rawChar of word.toUpperCase()) {
+            const tilt = FIXED_TILTS[glyphIndex % FIXED_TILTS.length];
+            const shiftY = FIXED_SHIFTS[glyphIndex % FIXED_SHIFTS.length];
+            const clip = JAGGED_CLIPS[glyphIndex % JAGGED_CLIPS.length];
+            glyphIndex++;
+
+            const scrapWrap = document.createElement("span");
+            scrapWrap.className = "cutout-scrap";
+            scrapWrap.style.clipPath = clip;
+            scrapWrap.style.transform = `translateY(${shiftY}px) rotate(${tilt}deg)`;
+
+            if (/[A-Z0-9]/.test(rawChar)) {
+              const max = VARIANT_OVERRIDES[rawChar] || DEFAULT_VARIANTS;
+              const tried = new Set();
+              const img = document.createElement("img");
+              img.className = "cutout-char";
+              img.style.height = `clamp(${Math.round(row.size * 0.72)}px, 4.2vw, ${row.size}px)`;
+              img.alt = rawChar;
+
+              const tryNext = () => {
+                if (tried.size >= max) {
+                  const fallback = document.createElement("span");
+                  fallback.className = "cutout-fallback";
+                  fallback.textContent = rawChar;
+                  img.replaceWith(fallback);
+                  return;
+                }
+                let candidate = nextVariant(rawChar);
+                let guard = 0;
+                while (tried.has(candidate) && guard < max) {
+                  candidate = (candidate % max) + 1;
+                  guard++;
+                }
+                tried.add(candidate);
+                img.src = `${CUTOUT_FOLDER}/${rawChar} (${candidate}).png`;
+              };
+
+              img.onerror = tryNext;
+              tryNext();
+              scrapWrap.appendChild(img);
+            } else {
+              const fallback = document.createElement("span");
+              fallback.className = "cutout-fallback";
+              fallback.textContent = rawChar;
+              scrapWrap.appendChild(fallback);
+            }
+
+            wordEl.appendChild(scrapWrap);
+          }
+
+          rowEl.appendChild(wordEl);
+        }
+
+        line.appendChild(rowEl);
+      }
+
+      targetEl.appendChild(line);
+    }
+
+    renderCutouts(document.getElementById("coverTitle"), COVER_ROWS);
+	
+	if (document.fonts && document.fonts.load) {
+      document.fonts.load('1.38rem "MyHandwriting"').catch(() => {});
+    }
+
+    const pages = [
+      {
+	    text: "",
+	    anim: "",
+	    spreadView: true,
+	    bridgeLeft: "Letters from the deepest parts of my",
+	    bridgeRight: "gut, to you, and only you.",
+	    bridgeTop: "72%",
+	    stickers: [
+          {
+            src: "images/cover.gif",
+            left: "50%",
+            top: "5%",
+            width: "400px",
+            center: true,
+            rotate: "-2deg"
+          }
+        ]
+      },
+	  {
+		text: "",
+		anim: "",
+	  },
+      {
+        text: "Do you remember the first time we met? I don't.\n\nIt was a blur, I can distinctly remember you adding me on Facebook, we exchanged messages here and there before truly talking to each other.\n\nI remember you inviting me to do this trend with majority of the class, with a select few. The task at hand was to",
+        anim: "typewriter",
+      },
+      {
+        text: "do that L-O-V-E sequence by forming the letters with ourselves?\n\nI don't remember how and why we were next to each other, but i remember having the time of my life when we were basically straying away from everybody else and made the line crooked (apart from actually doing different poses).",
+        anim: "typewriter",
+      },
+	  {
+		text: "It was such a fun time, I still look back at that moment seldomly, dearly? bitterly? read the rest to know, as they say.",
+		anim: "typewriter",
+	  },
+	  {
+		images: [
+			{ src: "images/1_2.jpg", tape: ["tl"], rotate: "-2deg" },
+			{ src: "images/1_1.jpg", tape: ["tr"], rotate: "2deg" }
+		],
+		tape: ["tl", "br"],
+		textOffset: "-20px",
+		text: "The next interaction I distinctly remember was having a class board meeting regarding the upcoming Buwan ng Wika. We were sitting next to each other, or did you come sit next to me, I can't recall properly.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "I liked your company.\n\nThe next major interaction was during the preparation for Buwan Wika, what's crazier is that it was the day before the event itself, just how crazy were we as seniors?\n\nI don't know how we were grouped to buy the ingredients for my grandmother's biko but we were.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "Do you remember how that went down?\n\nYou were running around dragging me along with you because we were racing against time. My breath caught, I would ask you why the hell we were running—you would tell me that we didn't have enough time to dilly-dally (not verbatim).",
+		anim: "typewriter",
+	  },
+	  {
+		text: "I remember when it was finally time to go fetch the raw materials for our display, you were still rushing to get the job done. I would be lying if I said I wasn't confused as to why you were in such a rush. I was barely keeping it together because of how god awful my cardio-respiratory endurance was. I was genuinely gasping for air, but I was more focused on the fact that you were cackling.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "When we were finally at Alyssa's house, I had to borrow a charger from you. I remember sticking to you like flies on shit, I tried to stick to other people but I was most comfortable with you.\n\nYou felt like the silver-lining of what was personally happening to me at that time: transferring schools with no one but my cousin to mingle with.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "I remember the ride home, we were cruising desolate highways with our classmates as chauffers and not a single driver's license in sight. We were poking fun at one classmate of ours raicing alongside us. I don't remember joining in the jokes, I just laughed to fit into the box of society.\n\nWhat did it feel like to you at that time?",
+		anim: "typewriter",
+	  },
+	  {
+		text: "The day after, we were in the process of prepping our booth for the event. I remember cutting out pictures, helping with the table and whatnot.\n\nThe picture is the aftermath of our labor, I remember sitting down together on the table beside the food waiting for the judges, just talking about whatever.",
+		anim: "typewriter",
+		maxWidth: "290px",
+		maxHeight: "220px",
+		image: "images/2.jpg",
+		photoPos: "wrap-left",
+		tape: ["tr", "bl"],
+	  },
+	  {
+		text: "That solidified the trust I laid to you as friends. We were glued together from there on out.\n\nI remember when I would begin to doodle on your papers whenever I was responsible for marking it. Then I remember when you would start doodling back. I always adored those little interactions we had.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "When the preparation for journalism season started, I told you about my experience when I was in 10th grade, you encouraged me to go tryout. Although I was going to, it warmed me that you wanted me around, especially as your teammate.\n\nWe were running around trying to get to the venue where the tryouts were being held. I even missed the performance I was looking",
+		anim: "typewriter",
+	  },
+	  {
+		text: "forward to doing. I remember it solely because the choreo was stupid good, and the song? I'd say it was gold... (24K Magic)\n\nWhen I finished auditioning, the rest of the day played out, and the venue for the, I think that was the elimination for the pageant? I was sitting next to you, sharing a pair of wired earphones, listening to The 1975.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "After lunch, I remember the teacher deciding not to come for class, or maybe they were late? I can't recall. What I remember was us sharing our past with each other: you told me about where you would post and read poems during your spare time. I remember sharing the type of music we were into, and butting heads about The 1975 being our anchor point. I was so happy that I might've found my place.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "I remember occassionally doodling whenever teachers decided to skip class, I would doodle a bunch of bullshit then when it came off its stitches, I wanted to give it to someone for safekeeping, because I thought it was a hassle.\n\nI would give it to you, then you would smile. A smile that felt genuine to me at that time.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "There was a time when you guys were doing karaoke in the room, I wanted in on the fun but knew I didn't really have the place to just suddenly join in. Then you invited me. I do not want to recall what the hell I chose to sing at that time, but I remember being giddy about you hyping me up.\n\nFuck that was embarassing...",
+		anim: "typewriter",
+	  },
+	  {
+		text: "Then another day, I decided to share to you my journal, you were gawking about how good my writing was, heck, you should tell that to yourself.\n\nYour writing had so much raw emotions in it that I would choke on my own tears if given the chance to read your writing once more. I miss you.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "Then came the time we were asked to do a clean up drive. We were basically still together the entire experience that I didn't even mind the heat despite being heat sensitive. My sweat beading on my forehead and making its down to my temples is a sensation I would shoot somebody for.\n\nYet I didn't really mind.",
+		anim: "typewriter",
+		image: "images/3.jpg",
+		photoPos: "wrap-right",
+		tape: ["top"],
+	  },
+	  {
+		text: "See, we were bassically up in each other's asses the whole time, even when we were eating during the break we were still together.\n\nI remember walking back to the main road to catch a ride back to campus, we were still next to each other.",
+		anim: "typewriter",
+		image: "images/4.jpg",
+		photoPos: "wrap-bottom-left",
+		tape: ["tr", "bl"],
+		wrapDrop: "140px",
+	  },
+	  {
+		text: "On the way back to campus, the tricycle was so full that I doubt any one of us actually felt comfortable during the ride. We were laughing the whole ride though, I gotta hand it to the moment.\n\nAfter the class settled down, I think you guys were watching this episode of a Filipino TV show that I don't know off.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "You asked me to sit next to you, and I couldn't really ask for anything more.\n\nI was playing with your hair, you said to not stop because it made you feel drowsy—in a good way. Ofcourse, I obliged. I really loved that moment. And you would do the same thing to me as well, I was comfortable with you, so I didn't mind you caressing my scalp and hair.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "At some point, you would even lean on my shoulder for you to use as a pillow, I have to thank you for not makign me feel alienated. That we were just regular friends as well. When the thriller came on, I remember you hiding behind my back to brace yourself or even just outright block your view of what was happening on screen.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "Then there were the little moments of wanting to be groupmates everywhere. I rememeber both of us wanting to be groupmates for that one science project.\n\nWe had a joint session with anyone who wanted to join, and I absolutely loved having you there.",
+		anim: "typewriter",
+		image: "images/5.jpg",
+		photoPos: "wrap-bottom-left",
+		tape: ["top"],
+	  },
+	  {
+		text: "My grandma asked us to buy chicken, alongside Axel? I think? It reminded me of that tiem when we were also shopping for ingredients together, do you miss those times the same way I do?\n\nWe also sat together when we ate, and you were soooo loud, my grandma was just laughing alongside you. I think you teased me then.",
+		anim: "typewriter",
+	  },
+	  {
+      photoPos: "diagonal",
+        images: [
+          {
+            src: "images/6.jpg",
+            tape: ["tl"],
+            rotate: "-2.5deg",
+            maxWidth: "230px",
+            maxHeight: "200px"
+          },
+          {
+            src: "images/6_1.jpg",
+            tape: ["br"],
+            rotate: "10deg",
+            maxWidth: "230px",
+            maxHeight: "200px"
+          }
+        ],
+		text: "",
+		anim: "typewriter",
+	  },
+	  {
+		text: "Then the time came when we had this little event for IPHP, we basically had to share our past and in the end, had to burn the candles or something.\n\nI remember embracing you, I don't remember if we connected much. I think I was busy wallowing over my sadness. Can you tell me more about yourself? I want to know who you are and who you were.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "In passing, you mentioned that you still kept the doodles I gave to you way back. That reminds me, I remember that fateful time that I wanted to know you so much more. It was when you suggested to exchange letters for the heck of it.\n\nI adored wanting to tell each other our thoughts. SO when you suggested that, I immediately rode that idea.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "You thought I was a nerd. To be fair that is true. I think I kind of hid away the letter to stop looking back at the time when we were still sharing ourselves with one another.\n\nAnother time, our 21st Lit teacher wanted us to create a comic strip as a project, and we decided to pair up with one another.",
+		anim: "typewriter",
+		image: "images/7.jpg",
+		photoPos: "wrap-bottom-left",
+		tape: ["top"],
+	  },
+	  {
+		text: "Then there was the time you chose me as your first groupmate for the IPHP interpretative dance. I remember the first day when we were just fucking around, dueting with each other— I have to admit it was my attempt at connecting and spending more time with you. Before we actually went down with filming the main agenda of our project, we bought all of the needed props first.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "I recall this moment like the first rays of the sun hitting your skin on a crisp cold morning, you were drawing on my face, and I would draw on yours. That was probably the most vulnerable I felt with you.\n\nCan you please tell me how you felt back then?",
+		anim: "typewriter",
+		image: "images/8.jpg",
+		photoPos: "wrap-right",
+		maxWidth: "400px",
+		maxHeight: "350px",
+		tape: ["br", "tl"],
+	  },
+	  {
+		text: "I will cherish the soft caress that would graze my cheek everytime you would draw over it. I would genuinely write this moment into fiction. Looking from it in an outside perspective, it was such a cute, personal (and intimate) moment.",
+		anim: "typewriter",
+		image: "images/8_1.jpg",
+		photoPos: "wrap-left",
+		maxWidth: "400px",
+		maxHeight: "350px",
+		tape: ["br", "tl"],
+	  },
+	  {
+		text: "I remember when we also went into the mountains just for the hell of it, I remember running around and you telling me off about how I could have so much energy to skip and run around. I was just happy that I was able to explore a new area where I grew up in.\n\nThen the time came when we finally had to do our make-up for the videotape.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "I bathed in the intimacy of having my life in your hands, trusting you with my feminity when all my life I grew up outright rejecting it.\n\nHow did you feel during the filming? I want to know about it. It's something we have to unpack together by having a heart to heart.",
+		anim: "typewriter"
+	  },
+	  {
+		text: "Then, you stopped talking to me.\n\nAt first, it started as you not taking my hand when I offered to help you down the steps as I knew you were afraid of heights, you ignored me, walked right past, jumped like nobody was infornt of you.\n\nI started to think about what I could have done wrong: I first thought about the streak I accidentally",
+		anim: "typewriter"
+	  },
+	  {
+		text: "ended. Then I was trying to follow you while mangroove planting, wanting to talk to you. Then when karaoke started, and the majority of our classmates left to take a dip in the open sea, you up and left alongside them.\n\nYou were sitting outside, in the hammock with no one beside you, so I went near you, and you hopped off.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "I was so fucking confused, after the whole ordeal was finished and it was the dead of night, I asked you, on messenger, as to what you were feeling earlier that day to prompt you to give me the most coldest shoulder I've ever recieved after my mother.\n\nAnd you didn't reply. And it all just went downhill from here.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "I would always confide in Anton and would create this bullshit theory as to why you weren't talking to me anymore, none of it were true in the end, because you told me about a month or two later.\n\nYou felt like you were cheating, if I remember correctly, on your gf because of how close (and clingy) I was at that time.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "First off, why did it take you so long to actually tell me why you were ignoring me? If we truly were friends, wouldn't you have told me?\n\nThis is going to be so upfront but, why did it actually feel like cheating to you? What did you feel at that time? Towards me? Towards the predicament we were looped into? Can we please talk about this?",
+		anim: "typewriter",
+	  },
+	  {
+		text: "I remember chasing you around like a dog when you still didn't tell me about why you suddenly cut me off.\n\nBe real for once with me, even just a sliver this December, what did you feel? I promise you, you might want to hear a response form me regarding that. If what I'm pressuming is on-point, that is.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "Please don't make a fool out of this gift, or curse, of mine. I have poured the rest of my longing for a life with you in it into this, if not the majority of it. I could never truly let it go, unless you tell me to. I do have comsething to confess though.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "The reason why I was your secret Santa was because I swapped with one of my friends back when we were still friends because I wanted to give you a personal gift(a letter). I guess it kinda backfired on me because I ended up writing a letter about saying goodbye to you.\n\nI remember when you finally told me the reason, it was the crack of dawn",
+		anim: "typewriter",
+	  },
+	  {
+		text: "and the only reason I was awake was because of my alarm that I accidentally set, and I couldn't fall back asleep because I was just too ecstatic that you were finally talking to me, what a fucking loser.\n\nYou still wouldn't interact with me at school though, you told me to hold it off to surprise our mutual friends that we were finally back to talking to each other.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "I think it was mainly because you were still unsure if you really wanted to talk to me again.\n\nI remember looking forward to icecream after the awarding for that quarter, you never really upheld that promise.\n\nThat night, you told me we should limit our interactions and we could",
+		anim: "typewriter", 
+	  },
+	  {
+		text: "still stay as friends, but in the back of my head, I couldn't really take it. I couldn't handle the fact that my friendship was rendered into a tiny label of being \"clingy\".\n\nThat comment has always had me looking at new friendships and whether I actually am bordering romance with all my friends, but I actually don't. Again, what did you truly feel about me then?",
+		anim: "typewriter",
+	  },
+	  {
+		text: "When I told my friends about this, one told me it felt like somebody's feelings were involved, and distance was the solution to that problem. I would like to know that as well. I do not want to assume your character, for the record, I hope you know I don't believe that you actually like <i>like</i> me.\n\nCan you tell me the full story as to what went down back then?",
+		anim: "typewriter",
+	  },
+	  {
+		text: "Then it was Christmas party. I had to give you the letter that I debated to even gift alongside the markers that I carefully swatched for your convenience.\n\nI remember the sinking dread I felt in the pit of my stomach when you gave me a hug, because I didn't want it to be the last time that I was in your inner circle.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "When school started back up, everytime I was near your bubble, it always felt like I was meters away from a 70 foot drop into a trench, that if I ever utter the wrong word, I would be free-falling towards my inevitable demise.\n\nI remember when we were \"normal\" for a moment, when you shared the movie you were watching with me. I miss you.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "I remember when journalism started back up during 11th grade, we were sleeping relatively near each other and you kept talking to me like nothing went down between us.\n\nI must admit that I was loving your presence more than I loathed the blatant ignorance of what needed to be addressed. God it was so confusing. I hated the idea of being a little cunt towards you because I never",
+		anim: "typewriter",
+	  },
+	  {
+		text: "wanted anything more but to be someone to you.\n\nYou were just hot and cold for the rest of the moments we had to be in each other's lives. I remember when we played UNO in the billeting area, I was so happy that we finally got to playing UNO together. But there was this sadness looming over me because I knew when this whole spectacle",
+		anim: "typewriter",
+	  },
+	  {
+		text: "quieted down, you'd go back to acting like I wasn't a part of reality.\n\nThen 12th grade came and went. I do remember wanting to still talk to you but refusing to because I knew I would never get enough of you (greedy much?), so I would just sit across from you, where I would occassionally glance to, just to see you.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "How badly I wanted to talk to you while we were still classmates was comparable to how badly I hated the idea of bringing back the ache I felt back when we first clicked. I wouldn't admit it to you, but I loved the little banter during clean-ups every afternoon. I hated the elation it granted.\n\nI loved the occasional cheeky smile",
+		anim: "typewriter",
+	  },
+	  {
+		text: "you'd throw at me. And I would shoot myself to prove the statement truthful. When you invited me to co-host for that one intramurals event, I adored the little moment in time where we hung out together even if you were probably forced to by circumstance.\n\nThen you told me you were sorry. And I was pulled into the very same hole I tried to climb out of a year before.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "My heart genuinely dropped to my ass when you told me you were sorry infront of the whole class, I remember the sensation of nausea creeping up in the gallows of my anatomy.\n\nThen we texted, you told me that you had somethign to tell me, but you put it off for reasons unknown. And then my birthday, I wanted to invite you so bad, but it would've been detrimental.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "I don't recall a greeting from you, maybe my memories of you are slowly fading to grey— shall it be better or for worse, who knows.\n\nI remember striking up a conversation with you when college was about ot start. I reached out to all the people that held much importance to me growing into the age I am today, and I thought to include you.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "So I asked you again, \"What did you want to tell me back when we were about to graduate?\", and you told me you've forgotten.\n\nSure, no problem. Then you asked of me to accompany you via text messages as you were about to move into your knew residence for the next four years. I did. I remember being going well, until it didn't.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "I still waited for a reply days hours after, days after. I concluded you were spent from settling into the place, busy recuperating the energy lost from it as well. But you never did really get to sending nor writing a reply.\n\nThen you'd begin haunting my days with thoughts of whether you still recalled the friendship I had with you.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "When I was out and in uni, there would be someone that had the same height as you, or the same borderline condescending tone as you, or the same laugh as you, I would genuinely start to freeze up and do a double-take.\n\nI was haunted by the possibilities of what could've been, I was left to my own accord to fulfill the unfinished",
+		anim: "typewriter",
+	  },
+	  {
+		text: "reverie I might've drowned myself in.\n\nI was very well consumed by the little time you allowed me in your life, which was my lifeline to have the courage to look university eye to eye. Writing this down, it really isn't that bad, but the circumstance I was in back then amplified the feelings of sorrow that present me struggles to not mock.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "I would tell my buddy in uni about how thoughts of longing for time to be spent with you ached inside my gut, I would ask them if I should still reach out to you, but she decided against it.\n\nThen I think I sent you a TikTok. And we began conversing there from time to time. The window of my day where you would talk to me brought",
+		anim: "typewriter",
+	  },
+	  {
+		text: "a sense of melancholic ecstasy knowing that, once again, the moment will be short-lived.\n\nI would still wait for you, and when it became borderline psychotic of me to continuously long for the friend I once had in you, I blocked you. Constantly seeing your profile would lead me to check for a reply everytime and that just wasn't doing it good for my psyche.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "I had to swallow the wallowing want for you whole to halt the unforgiving demise it would bring me. But then you reached out ot me on instagram, saying you wanted a keychain made.\n\nAll of who I was turned into melted ice, I was shaking and I was cold, I genuinely could not fathom you reaching out after all that I had to do just to stop myself from reaching for you.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "Writing this all out makes me feel like I was overreacting lowkey, but the me in the situation living it felt like hell. It's honestly one of the reasons as to why I'm writing to you, so I can arrange my thoughts into one without seeping into the adoration I have for you before laying down everything that made me want to stop the want in the first place.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "That's why I wanted to invite you for coffee. I wanted to talk to you personally to address anything unsaid between us, but over the past few days, I was able to calm down and realize how actually stupid that sounded. Because I am aware that you do not owe me anything, which is why I did tell you no reply or a late one was alright.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "I am aware of how unhealthy it is, if you are reading this from my perspective, which is the reason why I am writing you this. Actually articulating my thoughts and immortalizing it into code has made me realize how stuck up I've been about every uncertain thing I've be given by you.\n\nI hope you do know I don't blame you one bit.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "It was my love to give, and it was never yours to reciprocate.\n\nPlease, <i>please</i> I can't stress it enough that I do not and would never blame you for all that I have written here. If you do think that some fault has fallen into your hands, I hope you know that I would never and do not hold grudges towards.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "Although this entire thing does fele like my attempt to save face, yes, don't worry, you can call me a fool for that fact.\n\nI think one reason as to why you still remain in the depths of my waking thoughts is because I don't think we ever really addressed how the downfall of our friendship made us feel back then.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "I was also simply clinging to the thoughts of the unknown, curious as I am, I never truly let go.\n\nYoru indifference towards this whole predicament that I have webbed you into did bring me back to my conscious state of mind, I must give you my thanks for that. I was able to write you this letter to give you a piece of who I am for one last time.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "By the time you're reading this, I am still writing this at 1 AM, allowing myself the grace to reminisce about us for hopefully the last gut-wrenching time.\n\nI know I will never truly regret nor forget you. I have loved you then, and will now instead miss you for the remainder of my existence, into oblivion.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "You can choose whether to send me a reply or simply read this, or not read this at all. I never really wrote this for you—but, more so for me. I had to let out all that pent up emotions somehow, and I turned to what I've always done in the past to relieve tension within my soul. This could be our last exchange, as bittersweet as that makes me feel, I respect whatever decision you come up with.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "But I would be lying if I said I wouldn't love a reply from you. And I would be shot dead by death itself if I said I wouldn't love for this to not be the last.\n\nBut I do recognize that if it's for the better, then it it be better.\n\nYou were astronomical, Ash. We were infinite.",
+		anim: "typewriter",
+	  },
+	  {
+		photoPos: "overlay",
+        photoTop: "150px",
+		photoLeft: "160px",
+        images: [
+          {
+            src: "images/end.gif",
+            noFrame: true,
+			dreamFade: true,
+            maxWidth: "320px",
+            maxHeight: "320px",
+            rotate: "0deg"
+          }
+        ],
+		text: "With this letter, I give to you the remnants of my longing to you.\n\nMerry Christmas and a Happy New Year, Maey.\n\nI still miss you.",
+		anim: "typewriter",
+	  },
+	  {
+		text: "Coded, drawn and written by yours truly.\n\nLink to [playlist](https://music.youtube.com/playlist?list=PLOAQIrjIcFBg&si=OmRRcDMbguSMsqCv&drli=1)! I hope you like it. \n\nIncase I don't hear from you again, good morning, good afternoon, and good night.",
+		anim: "",
+	  },
+    ];
+
+    const soundtracks = [
+      { from: 6, to: 12, song: "audio/robbers.mp3", title: "<i>Robbers</i> by The 1975"},
+      { from: 13, to: 15, song: "audio/cico buff.mp3", title: "<i>Cico Buff</i> by Cocteau Twins"},
+	  { from: 16, to: 27, song: "audio/About You.mp3", title: "<i>About You</i> by The 1975"},
+	  { from: 28, to: 31, song: "audio/jonny.mp3", title: "<i>Jonny (Reprise)</i> by Faye Webster"},
+	  { from: 32, to: 33, song: "audio/colors.mp3", title: "<i>Colors</i> by Halsey"},
+	  { from: 34, to: 47, song: "audio/bags.mp3", title: "<i>Clairo Bags Recorded At Electric Lady Studios</i> by Clairo"},
+	  { from: 48, to: 51, song: "audio/Paul.mp3", title: "<i>Paul</i> by Big Thief"},
+	  { from: 52, to: 54, song: "audio/tgw.mp3", title: "<i>the governor's waltz</i> by Phoebe Bridgers"},
+	  { from: 55, to: 64, song: "audio/lover.mp3", title: "<i>Lover You Should ve Come Over Live At Columbia Records Radio Hour New York NY June 4 1995</i> by Jeff Buckley"},
+	  { from: 65, to: 75, song: "audio/couple.mp3", title: "<i>Olivia Dean A Couple Minutes Tiny Desk Lyrics</i> by Olivia Dean"},
+    ];
+
+    function getSongForPage(pageIdx) {
+      const pageNum = pageIdx + 1;
+      const match = soundtracks.find((s) => pageNum >= s.from && pageNum <= s.to);
+      return match ? match.song : "";
+    }
+
+    const bookmarks = [
+	  { label: "close", target: -1, color: "#b7d9a9", textColor: "#759468" },
+	  { label: "", target: 2, color: "#b7d9a9", textColor: "#759468", range: [3, 5]},
+	  { label: "", target: 5, color: "#add6e0", textColor: "#4a4318", range: [6, 12] },
+	  { label: "", target: 12, color: "#e6dfa1", textColor: "#4a4318", range: [13, 15] },
+	  { label: "", target: 15, color: "#e38674", textColor: "#4a4318", range: [16, 27] },
+	  { label: "", target: 27, color: "#b7d9a9", textColor: "#4a4318", range: [28, 31] },
+	  { label: "", target: 31, color: "#add6e0", textColor: "#4a4318", range: [32, 47] },
+	  { label: "", target: 47, color: "#e6dfa1", textColor: "#4a4318", range: [48, 64] },
+	  { label: "", target: 64, color: "#e38674", textColor: "#4a4318", range: [65, 80] },
+	];
+
+    const viewedPages = new Set();
+	const completedPages = new Set();
+
+    function markPageCompleted(pageIdx) {
+      if (pageIdx < 0 || pageIdx >= pages.length) return;
+      completedPages.add(pageIdx);
+      updateCameraAndButtons();
+    }
+
+	function isBookmarkUnlocked(tab) {
+      if (tab.classList.contains("bookmark-tab--close")) return true;
+      const from = Number(tab.dataset.rangeFrom);
+      const to = Number(tab.dataset.rangeTo);
+      if (from > 0 && to >= from) {
+        const startIdx = Math.max(0, from - 1);
+        const endIdx = Math.min(pages.length - 1, to - 1);
+        for (let i = startIdx; i <= endIdx; i++) {
+          const pairedLeft = i % 2 === 1 ? pages[i - 1] : null;
+          if (pairedLeft?.spreadView) continue;
+          if (!viewedPages.has(i)) return false;
+        }
+        return true;
+      }
+      const targetIdx = Number(tab.dataset.target);
+      return Number.isFinite(targetIdx) && viewedPages.has(targetIdx);
+    }
+    let activeIndex = -1;
+    let activeSong = "";
+    let typingTimer = null;
+    let transitionTimer = null;
+    let sfxCtx = null;
+    let isTurning = false;
+    let lastWheelAt = 0;
+
+    const camera = document.getElementById("camera");
+    const notebook = document.getElementById("notebook");
+    const coverOverlay = document.getElementById("coverOverlay");
+    const openCoverBtn = document.getElementById("openCoverBtn");
+    const spread = document.getElementById("spread");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const bookmarkRow = document.getElementById("bookmarkRow");
+    const scrollNudge = document.getElementById("scrollNudge");
+    const audio = document.getElementById("bgm");
+	const songToast = document.getElementById("songToast");
+    const songToastText = document.getElementById("songToastText");
+    let songToastTimer = null;
+
+    function getSongTitle(src) {
+      const found =
+        soundtracks.find((s) => s.song === src && s.title) ||
+        pages.find((p) => p.song === src && p.songTitle);
+      if (found) return found.title || found.songTitle;
+      return src.split("/").pop().replace(/\.[^.]+$/, "");
+    }
+
+    function showSongToast(src) {
+      if (!src) return;
+      clearTimeout(songToastTimer);
+            const safeTitle = getSongTitle(src)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/&lt;i&gt;/gi, "<i>")
+        .replace(/&lt;\/i&gt;/gi, "</i>");
+      songToastText.innerHTML = safeTitle;
+      songToast.classList.remove("is-visible");
+      void songToast.offsetWidth;
+      songToast.classList.add("is-visible");
+      songToastTimer = setTimeout(() => {
+        songToast.classList.remove("is-visible");
+      }, 4000);
+    }
+
+    window.addEventListener("scroll", () => {
+      if (window.scrollX !== 0 || window.scrollY !== 0) {
+        window.scrollTo(0, 0);
+      }
+    }, { passive: true });
+
+    window.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      if (activeIndex < 0 || isTurning) return;
+
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (Math.abs(delta) < 18) return;
+
+      const now = Date.now();
+      if (now - lastWheelAt < 450) return;
+      lastWheelAt = now;
+
+      if (delta > 0 && activeIndex < pages.length - 1) {
+        goToPage(activeIndex + 1);
+      } else if (delta < 0 && activeIndex > 0) {
+        goToPage(activeIndex - 1);
+      }
+    }, { passive: false });
+
+	function clearPeekedBookmarks() {
+      notebook.querySelectorAll(".bookmark-tab.is-peeked").forEach((btn) => {
+        btn.classList.remove("is-peeked");
+      });
+    }
+
+    bookmarks.forEach((item, idx) => {
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "bookmark-tab";
+      tab.style.zIndex = String(idx + 1);
+      tab.style.setProperty("--tab-color", item.color);
+	  if (item.textColor) {
+		  tab.style.setProperty("--tab-text", item.textColor);
+		}
+      tab.setAttribute("aria-label", item.label);
+	  if (item.range) {
+        tab.dataset.rangeFrom = String(item.range[0]);
+        tab.dataset.rangeTo = String(item.range[1]);
+      }
+	  tab.dataset.target = String(item.target);
+      tab.innerHTML = `<span>${item.label}</span>`;
+
+      tab.addEventListener("click", (e) => {
+        e.stopPropagation();
+		if (tab.classList.contains("is-locked")) return;
+        if (!tab.classList.contains("is-peeked") && !tab.classList.contains("is-active")) {
+          clearPeekedBookmarks();
+          tab.classList.add("is-peeked");
+          return;
+        }
+        clearPeekedBookmarks();
+        playPageTurnSfx();
+        goToPage(item.target);
+      });
+
+	if (item.label === "close") {
+        tab.classList.add("bookmark-tab--close");
+        notebook.appendChild(tab);
+      } else {
+        bookmarkRow.appendChild(tab);
+      }
+    });
+
+	document.addEventListener("click", (e) => {
+      if (!e.target.closest(".bookmark-tab")) {
+        clearPeekedBookmarks();
+      }
+    });
+
+    const sides = {
+      left: {
+        sheet: document.getElementById("leftSheet"),
+        photoWrap: document.getElementById("leftPhotoWrap"),
+        photo: document.getElementById("leftPhoto"),
+        text: document.getElementById("leftText"),
+        hint: document.getElementById("leftHint"),
+        num: document.getElementById("leftNum")
+      },
+      right: {
+        sheet: document.getElementById("rightSheet"),
+        photoWrap: document.getElementById("rightPhotoWrap"),
+        photo: document.getElementById("rightPhoto"),
+        text: document.getElementById("rightText"),
+        hint: document.getElementById("rightHint"),
+        num: document.getElementById("rightNum")
+      }
+    };
+
+    function playPageTurnSfx() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!sfxCtx) sfxCtx = new AudioCtx();
+      if (sfxCtx.state === "suspended") sfxCtx.resume();
+
+      const duration = 0.34;
+      const sampleCount = Math.floor(sfxCtx.sampleRate * duration);
+      const buffer = sfxCtx.createBuffer(1, sampleCount, sfxCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+
+      for (let i = 0; i < sampleCount; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+
+      const noise = sfxCtx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = sfxCtx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(1350, sfxCtx.currentTime);
+      filter.frequency.exponentialRampToValueAtTime(2650, sfxCtx.currentTime + duration);
+      filter.Q.value = 1.5;
+
+      const gain = sfxCtx.createGain();
+      const now = sfxCtx.currentTime;
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.16, now + 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(sfxCtx.destination);
+      noise.start(now);
+    }
+	let fadeTimer = null;
+
+	function fadeToSong(src) {
+      const target = src || "";
+      if (target === activeSong) return;
+      activeSong = target;
+      clearInterval(fadeTimer);
+
+	  if (!target) {
+        clearTimeout(songToastTimer);
+        songToast.classList.remove("is-visible");
+        if (!audio.src || audio.paused) return;
+        fadeTimer = setInterval(() => {
+          audio.volume = Math.max(0, audio.volume - 0.05);
+          if (audio.volume <= 0) {
+            clearInterval(fadeTimer);
+            audio.pause();
+          }
+        }, 40);
+        return;
+      }
+
+      const startNew = () => {
+        if (audio.getAttribute("src") !== target) {
+          audio.setAttribute("src", target);
+        }
+        audio.volume = 0;
+        audio.play().catch(() => {});
+        showSongToast(target);
+        fadeTimer = setInterval(() => {
+          audio.volume = Math.min(0.65, audio.volume + 0.05);
+          if (audio.volume >= 0.65) clearInterval(fadeTimer);
+        }, 40);
+      };
+
+      if (!audio.getAttribute("src") || audio.paused) {
+        startNew();
+        return;
+      }
+
+      fadeTimer = setInterval(() => {
+        audio.volume = Math.max(0, audio.volume - 0.06);
+        if (audio.volume <= 0) {
+          clearInterval(fadeTimer);
+          startNew();
+        }
+      }, 35);
+    }
+    function setTextWithBreaks(el, text) {
+      el.textContent = "";
+      const lines = (text || "").split("\n");
+      lines.forEach((line, idx) => {
+        if (idx > 0) el.appendChild(document.createElement("br"));
+        el.appendChild(document.createTextNode(line));
+      });
+    }
+	function parseItalicRuns(line) {
+      const runs = [];
+      const regex = /<i>([\s\S]*?)<\/i>/gi;
+      let last = 0;
+      let match;
+      while ((match = regex.exec(line)) !== null) {
+        if (match.index > last) {
+          runs.push({ text: line.slice(last, match.index), italic: false });
+        }
+        runs.push({ text: match[1], italic: true });
+        last = regex.lastIndex;
+      }
+      if (last < line.length) {
+        runs.push({ text: line.slice(last), italic: false });
+      }
+      return runs;
+    }
+
+	function appendFormattedLine(parent, line) {
+      parseItalicRuns(line).forEach((run) => {
+        appendLineWithLinks(parent, run.text, null, run.italic);
+      });
+    }
+
+    function appendLineWithLinks(parent, line, charSpans, isItalic = false) {
+      const linkRe = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
+      let cursor = 0;
+      let match;
+      while ((match = linkRe.exec(line)) !== null) {
+        if (match.index > cursor) {
+          appendChunk(parent, line.slice(cursor, match.index), charSpans, isItalic);
+        }
+        const a = document.createElement("a");
+        a.className = "page-link";
+        a.href = match[2];
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        appendChunk(a, match[1], charSpans, isItalic);
+        parent.appendChild(a);
+        cursor = linkRe.lastIndex;
+      }
+      if (cursor < line.length) {
+        appendChunk(parent, line.slice(cursor), charSpans, isItalic);
+      }
+    }
+
+    function appendChunk(target, text, charSpans, isItalic = false) {
+      if (!charSpans) {
+        if (isItalic) {
+          const em = document.createElement("i");
+          em.textContent = text;
+          target.appendChild(em);
+        } else {
+          target.appendChild(document.createTextNode(text));
+        }
+        return;
+      }
+      text.split(/(\s+)/).forEach((token) => {
+        if (!token) return;
+        if (/^\s+$/.test(token)) {
+          target.appendChild(document.createTextNode(token));
+          return;
+        }
+        const wordSpan = document.createElement("span");
+        wordSpan.className = "tw-word";
+        const host = isItalic ? document.createElement("i") : wordSpan;
+        for (const ch of token) {
+          const chSpan = document.createElement("span");
+          chSpan.className = "tw-char";
+          chSpan.textContent = ch;
+          host.appendChild(chSpan);
+          charSpans.push(chSpan);
+        }
+        if (isItalic) wordSpan.appendChild(host);
+        target.appendChild(wordSpan);
+      });
+    }
+    function populateSide(sideKey, pageIdx, animateActive) {
+      const slot = sides[sideKey];
+      const pairedLeft = sideKey === "right" ? pages[pageIdx - 1] : null;
+      const page = pairedLeft?.spreadView ? null : pages[pageIdx];
+
+      slot.text.className = "page-text";
+	  slot.photoWrap.parentElement.classList.toggle("photo-below", page?.photoPos === "below");
+	  const wrapBox = slot.photoWrap.parentElement;
+      wrapBox.classList.toggle("photo-below", page?.photoPos === "below");
+	  wrapBox.classList.toggle("photo-bottom", page?.photoPos === "bottom");
+	  wrapBox.classList.toggle("photo-overlay", page?.photoPos === "overlay");
+      wrapBox.classList.toggle("photo-wrap-left", page?.photoPos === "wrap-left");
+      wrapBox.classList.toggle("photo-wrap-right", page?.photoPos === "wrap-right");
+	  wrapBox.classList.toggle("photo-wrap-bottom-left", page?.photoPos === "wrap-bottom-left");
+      if (page?.wrapDrop) {
+        wrapBox.style.setProperty("--wrap-drop", page.wrapDrop);
+      } else {
+        wrapBox.style.removeProperty("--wrap-drop");
+      }
+	  slot.text.style.marginTop = page?.textOffset || "";
+	  slot.photoWrap.style.marginTop = page?.photoTop || "";
+	  slot.photoWrap.style.marginLeft = page?.photoLeft || "";
+      slot.text.onclick = null;
+      slot.hint.textContent = "";
+
+        if (!page) {
+		 slot.sheet.querySelectorAll(".photo-card.is-pinned").forEach((el) => el.remove());
+		 slot.sheet.classList.remove("photo-diagonal");
+		 slot.photoWrap.style.display = "none";
+		 slot.text.textContent = "";
+		 slot.num.textContent = pages[pageIdx] ? `${pageIdx + 1}` : "";
+		 return;
+	   }
+	   
+	   slot.num.textContent = `${pageIdx + 1}`;
+
+	   slot.sheet.querySelectorAll(".photo-card.is-pinned").forEach((el) => el.remove());
+	   slot.sheet.classList.toggle("photo-diagonal", page?.photoPos === "diagonal");
+	   slot.photoWrap.querySelectorAll(".photo-card").forEach((el) => el.remove());
+
+	  slot.photoWrap.querySelectorAll(".photo-card").forEach((el) => el.remove());
+        slot.photoWrap.classList.remove("is-revealing", "is-multi");
+        slot.photo.style.display = "none";
+
+        const photoItems = Array.isArray(page.images)
+          ? page.images
+          : page.image
+            ? [{ src: page.image, tape: page.tape || [], rotate: "-1.5deg" }]
+            : [];
+
+		const shouldRevealPhoto = animateActive && !viewedPages.has(pageIdx);
+        const canShowPhoto =
+          photoItems.length > 0 &&
+          (animateActive || viewedPages.has(pageIdx) || pageIdx < activeIndex);
+
+        if (canShowPhoto) {
+          const isDiagonal = page?.photoPos === "diagonal";
+          slot.photoWrap.style.display = isDiagonal ? "none" : "flex";
+          if (!isDiagonal && photoItems.length > 1) {
+            slot.photoWrap.classList.add("is-multi");
+          }
+          if (!isDiagonal && shouldRevealPhoto) {
+            void slot.photoWrap.offsetWidth;
+            slot.photoWrap.classList.add("is-revealing");
+          }
+          photoItems.forEach((item, idx) => {
+            const card = document.createElement("div");
+            card.className = "photo-card";
+			if (item.noFrame) card.classList.add("no-frame");
+			if (item.dreamFade || page.photoAnim === "dream-fade") {
+              card.classList.add("dream-fade");
+            }
+            if (isDiagonal) {
+              card.classList.add("is-pinned", idx === 0 ? "pin-tl" : "pin-br");
+              if (shouldRevealPhoto) {
+                card.classList.add("is-revealing");
+              }
+            }
+            card.style.setProperty(
+              "--card-rot",
+              item.rotate || (idx % 2 === 0 ? "-2deg" : "2deg")
+            );
+            const img = document.createElement("img");
+            img.src = item.src;
+            img.alt = "";
+            if (item.maxWidth) img.style.setProperty("--img-max-w", item.maxWidth);
+            if (item.maxHeight) img.style.setProperty("--img-max-h", item.maxHeight);
+            card.appendChild(img);
+
+            (item.tape || []).forEach((pos) => {
+              const strip = document.createElement("span");
+              strip.className = `photo-tape ${pos}`;
+              if (!shouldRevealPhoto) {
+                strip.style.animation = "none";
+                strip.style.opacity = "1";
+                strip.style.transform =
+                  "translate(var(--tape-shift, 0), var(--tape-shift-y, 0)) rotate(var(--tape-rot, 0deg)) scale(1)";
+              }
+              card.appendChild(strip);
+            });
+            (isDiagonal ? slot.sheet : slot.photoWrap).appendChild(card);
+          });
+        } else {
+          slot.photoWrap.style.display = "none";
+        }
+
+	  if (animateActive) {
+        cancelAnimationFrame(typingTimer);
+        const shouldAnimate = !viewedPages.has(pageIdx);
+        viewedPages.add(pageIdx);
+		markPageCompleted(pageIdx);
+
+        slot.text.textContent = "";
+        const lines = (page.text || "").split("\n");
+
+		if (shouldAnimate && page.anim === "typewriter") {
+          const charSpans = [];
+          const paragraphPauseTicks = 14;
+          const frag = document.createDocumentFragment();
+
+          lines.forEach((line, lineIdx) => {
+            if (lineIdx > 0) {
+              frag.appendChild(document.createElement("br"));
+              if (line === "") {
+                for (let p = 0; p < paragraphPauseTicks; p++) {
+                  charSpans.push(null);
+                }
+              }
+            }
+			parseItalicRuns(line).forEach((run) => {
+            appendLineWithLinks(frag, run.text, charSpans, run.italic);
+          });
+			});
+
+
+		slot.text.appendChild(frag);
+
+          let i = 0;
+          if (charSpans.length > 0 && charSpans[0]) {
+            charSpans[0].classList.add("inked");
+            i = 1;
+          }
+          let lastStep = performance.now();
+          const stepMs = 36;
+
+			const tick = (now) => {
+			if (i >= charSpans.length) {
+			  markPageCompleted(pageIdx);
+			  return;
+			}
+            if (now - lastStep >= stepMs) {
+              lastStep = now;
+              const next = charSpans[i++];
+              if (next) next.classList.add("inked");
+            }
+            typingTimer = requestAnimationFrame(tick);
+          };
+          typingTimer = requestAnimationFrame(tick);
+        }
+		else {
+          lines.forEach((line, lineIdx) => {
+            if (lineIdx > 0) {
+              slot.text.appendChild(document.createElement("br"));
+            }
+			  appendFormattedLine(slot.text, line);
+
+          });
+          if (shouldAnimate) {
+			  void slot.text.offsetWidth;
+			  slot.text.classList.add(page.anim || "dream-fade");
+			  setTimeout(() => markPageCompleted(pageIdx), 1100);
+			} else {
+			  markPageCompleted(pageIdx);
+			}
+        }
+	  } else if (viewedPages.has(pageIdx) || pageIdx < activeIndex) {
+          slot.text.textContent = "";
+          (page.text || "").split("\n").forEach((line, lineIdx) => {
+            if (lineIdx > 0) {
+              slot.text.appendChild(document.createElement("br"));
+            }
+			  appendFormattedLine(slot.text, line);
+          });
+		markPageCompleted(pageIdx);
+        } else {
+          slot.text.textContent = "";
+        }
+
+	  if (page.song && page.playOnTextClick && (viewedPages.has(pageIdx) || pageIdx <= activeIndex)) {
+          slot.text.classList.add("clickable");
+          slot.hint.textContent = "Tap the line above for the next song";
+          slot.text.onclick = () => {
+            fadeToSong(page.song);
+            slot.hint.textContent = "Now playing next track";
+          };
+        } else if (animateActive) {
+          fadeToSong(page.song || getSongForPage(pageIdx));
+        }
+    }
+
+    function buildSpreadCanvas(lead) {
+      const canvas = document.createElement("div");
+      canvas.className = "sheet-spread-canvas";
+
+      (lead.stickers || []).forEach((st) => {
+        const card = document.createElement("div");
+        card.className = "spread-sticker";
+        card.style.left = st.left;
+        card.style.top = st.top;
+        card.style.width = st.width || "160px";
+        const baseShift = st.center ? "translateX(-50%) " : "";
+        card.style.transform = `${baseShift}rotate(${st.rotate || "0deg"})`;
+        const img = document.createElement("img");
+        img.src = st.src;
+        img.alt = "";
+        card.appendChild(img);
+        canvas.appendChild(card);
+      });
+
+		if (lead.bridgeLeft || lead.bridgeRight) {
+        const bridge = document.createElement("div");
+        bridge.className = "spread-bridge-text dream-fade";
+        if (lead.bridgeTop) bridge.style.top = lead.bridgeTop;
+
+        const leftHalf = document.createElement("span");
+        leftHalf.className = "spread-bridge-half left";
+        leftHalf.textContent = lead.bridgeLeft || "";
+
+        const rightHalf = document.createElement("span");
+        rightHalf.className = "spread-bridge-half right";
+        rightHalf.textContent = lead.bridgeRight || "";
+
+        bridge.appendChild(leftHalf);
+        bridge.appendChild(rightHalf);
+        canvas.appendChild(bridge);
+      }
+
+      return canvas;
+    }
+
+    function mountSpreadInk(sheetEl, lead) {
+      sheetEl.querySelectorAll(".sheet-spread-canvas").forEach((el) => el.remove());
+      if (lead?.spreadView) {
+        sheetEl.appendChild(buildSpreadCanvas(lead));
+      }
+    }
+    function updateCameraAndButtons() {
+      const isOpen = activeIndex >= 0;
+      const showBookmarks = isOpen && !isTurning;
+      const spreadStart = isOpen ? Math.floor(activeIndex / 2) * 2 : -1;
+      const isSpreadView = Boolean(
+        isOpen && (pages[spreadStart]?.spreadView || pages[activeIndex]?.spreadView)
+      );
+
+      notebook.classList.toggle("is-open", isOpen);
+      notebook.classList.toggle("is-turning", isTurning);
+
+      camera.classList.toggle("is-closed", !isOpen);
+      camera.classList.remove("focus-left", "focus-right", "focus-spread");
+      if (isOpen) {
+        if (isSpreadView) {
+          camera.classList.add("focus-spread");
+        } else {
+          camera.classList.add(activeIndex % 2 === 0 ? "focus-left" : "focus-right");
+        }
+      }
+
+      bookmarkRow.classList.toggle("visible", showBookmarks);
+	  const currentPageNum = activeIndex + 1;
+	  notebook.querySelectorAll(".bookmark-tab").forEach((tab) => {
+        const from = Number(tab.dataset.rangeFrom);
+        const to = Number(tab.dataset.rangeTo);
+        const targetIdx = Number(tab.dataset.target);
+        const unlocked = isBookmarkUnlocked(tab);
+        const atTarget = isOpen && Number.isFinite(targetIdx) && activeIndex === targetIdx;
+        const inRange = isOpen && from > 0 && currentPageNum >= from && currentPageNum <= to;
+        const raised = atTarget || inRange;
+
+        tab.classList.toggle("is-locked", !unlocked);
+        tab.disabled = !unlocked;
+        tab.classList.toggle("is-active", raised);
+        if (!unlocked && !raised) tab.classList.remove("is-peeked");
+      });
+      if (!showBookmarks) clearPeekedBookmarks();
+      scrollNudge.classList.toggle("visible", activeIndex === 0 && !isSpreadView);
+      prevBtn.disabled = activeIndex <= 0;
+      nextBtn.textContent = activeIndex === pages.length - 1 ? "Close" : "Next";
+    }
+
+    function renderSpread(spreadStart, focusIdx) {
+      populateSide("left", spreadStart, focusIdx === spreadStart);
+      populateSide("right", spreadStart + 1, focusIdx === spreadStart + 1);
+
+      const lead = pages[spreadStart];
+      mountSpreadInk(sides.left.sheet, lead);
+      mountSpreadInk(sides.right.sheet, lead);
+
+      updateCameraAndButtons();
+    }
+
+    function makeLeafFace(sideKey, extraClass) {
+      const clone = sides[sideKey].sheet.cloneNode(true);
+      clone.removeAttribute("id");
+      clone.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+      clone.className = `sheet ${sideKey} face ${extraClass}`;
+      return clone;
+    }
+
+    function buildFaceForPage(sideKey, pageIdx, extraClass) {
+      const clone = makeLeafFace(sideKey, extraClass);
+      clone.querySelectorAll(".sheet-spread-canvas").forEach((el) => el.remove());
+
+      const spreadStart = Math.floor(pageIdx / 2) * 2;
+      const lead = pages[spreadStart];
+      const page = sideKey === "right" && lead?.spreadView ? null : pages[pageIdx];
+
+      const photoWrap = clone.querySelector(".photo-wrap");
+      const photo = clone.querySelector(".photo-wrap img");
+      const text = clone.querySelector(".page-text");
+      const hint = clone.querySelector(".song-hint");
+      const num = clone.querySelector(".page-num");
+
+      text.className = "page-text";
+      hint.textContent = "";
+
+      if (lead?.spreadView) {
+        clone.appendChild(buildSpreadCanvas(lead));
+      }
+
+      if (!page) {
+        photoWrap.style.display = "none";
+        text.textContent = "";
+        num.textContent = pages[pageIdx] ? `${pageIdx + 1}` : "";
+        return clone;
+      }
+
+      num.textContent = `${pageIdx + 1}`;
+      if (page.image) {
+        photo.src = page.image;
+        photoWrap.style.display = "block";
+      } else {
+        photoWrap.style.display = "none";
+      }
+
+	  text.textContent = "";
+      const showImmediately = viewedPages.has(pageIdx) || page.anim !== "typewriter";
+      if (showImmediately) {
+        (page.text || "").split("\n").forEach((line, lineIdx) => {
+          if (lineIdx > 0) {
+            text.appendChild(document.createElement("br"));
+          }
+          text.appendChild(document.createTextNode(line));
+        });
+      }
+
+      return clone;
+    }
+
+    function flipLeaf(direction, nextSpreadStart, nextIdx) {
+      isTurning = true;
+      updateCameraAndButtons();
+      playPageTurnSfx();
+
+      spread.querySelectorAll(".turning-leaf").forEach((el) => el.remove());
+
+      const leaf = document.createElement("div");
+      leaf.className = "turning-leaf";
+      const nextLead = pages[nextSpreadStart];
+
+      if (direction === "next") {
+        const frontFace = makeLeafFace("right", "front");
+        const backFace = buildFaceForPage("left", nextSpreadStart, "back");
+
+        populateSide("right", nextSpreadStart + 1, false);
+        mountSpreadInk(sides.right.sheet, nextLead);
+
+        leaf.appendChild(frontFace);
+        leaf.appendChild(backFace);
+        spread.appendChild(leaf);
+        requestAnimationFrame(() => leaf.classList.add("flip-next"));
+      } else {
+        const backFace = makeLeafFace("left", "back");
+        const frontFace = buildFaceForPage("right", nextSpreadStart + 1, "front");
+
+        populateSide("left", nextSpreadStart, false);
+        mountSpreadInk(sides.left.sheet, nextLead);
+
+        leaf.appendChild(frontFace);
+        leaf.appendChild(backFace);
+        spread.appendChild(leaf);
+        requestAnimationFrame(() => leaf.classList.add("flip-prev"));
+      }
+
+	 clearTimeout(transitionTimer);
+      transitionTimer = setTimeout(() => {
+        isTurning = false;
+        leaf.remove();
+        renderSpread(nextSpreadStart, nextIdx);
+      }, 1150);
+
+	   transitionTimer = setTimeout(() => {
+		 isTurning = false;
+		 leaf.remove();
+		 mountSpreadInk(sides.left.sheet, nextLead);
+		 mountSpreadInk(sides.right.sheet, nextLead);
+		 updateCameraAndButtons();
+	   }, 1170);
+    }
+
+    function goToPage(targetIdx) {
+      if (isTurning) return;
+
+      if (targetIdx < 0 || targetIdx >= pages.length) {
+		fadeToSong("");
+        cancelAnimationFrame(typingTimer);
+        clearTimeout(transitionTimer);
+        isTurning = true;
+        activeIndex = -1;
+        viewedPages.clear();
+        mountSpreadInk(sides.left.sheet, null);
+        mountSpreadInk(sides.right.sheet, null);
+        notebook.classList.remove("is-closing");
+        void notebook.offsetWidth;
+        notebook.classList.add("is-closing");
+        updateCameraAndButtons();
+        transitionTimer = setTimeout(() => {
+          isTurning = false;
+          notebook.classList.remove("is-turning", "is-closing");
+          if (activeIndex !== -1) return;
+          sides.left.photoWrap.style.display = "none";
+          sides.right.photoWrap.style.display = "none";
+          sides.left.hint.textContent = "";
+          sides.right.hint.textContent = "";
+          sides.left.text.textContent = "";
+          sides.right.text.textContent = "";
+          sides.left.num.textContent = "";
+          sides.right.num.textContent = "";
+        }, 560);
+        return;
+      }
+
+      const oldSpread = activeIndex < 0 ? -1 : Math.floor(activeIndex / 2) * 2;
+      const newSpread = Math.floor(targetIdx / 2) * 2;
+      const goingForward = targetIdx > activeIndex;
+      activeIndex = targetIdx;
+
+      if (oldSpread >= 0 && newSpread !== oldSpread) {
+        flipLeaf(goingForward ? "next" : "prev", newSpread, targetIdx);
+      } else {
+        renderSpread(newSpread, targetIdx);
+      }
+    }
+
+    coverOverlay.addEventListener("click", () => {
+      playPageTurnSfx();
+      goToPage(0);
+    });
+
+    openCoverBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      playPageTurnSfx();
+      goToPage(0);
+    });
+
+    nextBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (pages[Math.floor(activeIndex / 2) * 2]?.spreadView && activeIndex % 2 === 0) {
+        goToPage(activeIndex + 2);
+        return;
+      }
+      if (activeIndex >= pages.length - 1) {
+        playPageTurnSfx();
+        goToPage(-1);
+        return;
+      }
+      goToPage(activeIndex + 1);
+    });
+
+    prevBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (activeIndex <= 0) return;
+      goToPage(activeIndex - 1);
+    });
+
+    scrollNudge.addEventListener("click", (e) => {
+      e.stopPropagation();
+      goToPage(1);
+    });
+
+    let touchStartX = 0;
+    let touchStartY = 0;
+    spread.addEventListener("touchstart", (e) => {
+      touchStartX = e.changedTouches[0].clientX;
+      touchStartY = e.changedTouches[0].clientY;
+    }, { passive: true });
+
+    spread.addEventListener("touchend", (e) => {
+      if (activeIndex < 0 || isTurning) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) < 55 || Math.abs(dx) <= Math.abs(dy)) return;
+      if (dx < 0 && activeIndex < pages.length - 1) goToPage(activeIndex + 1);
+      if (dx > 0 && activeIndex > 0) goToPage(activeIndex - 1);
+    }, { passive: true });
+  </script>
+</body>
+</html>
